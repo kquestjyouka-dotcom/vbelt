@@ -1,6 +1,6 @@
 {
-    "version":  "2.11.2",
+    "version":  "2.12.0",
     "released":  "2026-12-02",
     "download_url":  "https://github.com/kquestjyouka-dotcom/vbelt/releases/latest/download/VBelt.exe",
-    "notes":  "張り荷重表の出典表記を修正（張力測定.pdf の表）"
+    "notes":  "たわみ量をスパン長（プーリー径の差を補正）で計算"
 }
