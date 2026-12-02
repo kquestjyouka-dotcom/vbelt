@@ -1,6 +1,6 @@
 {
-    "version":  "2.11.1",
+    "version":  "2.11.2",
     "released":  "2026-12-02",
     "download_url":  "https://github.com/kquestjyouka-dotcom/vbelt/releases/latest/download/VBelt.exe",
-    "notes":  "点検画面を手順どおりに進む形に刷新・要交換/点検推奨は点検するまで表示・配布先をGitHubに変更"
+    "notes":  "張り荷重表の出典表記を修正（張力測定.pdf の表）"
 }

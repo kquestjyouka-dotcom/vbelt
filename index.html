@@ -227,17 +227,17 @@
    Vベルト点検（iPad・単一HTML・オフライン対応・ルールベース判定）
    データは端末内(localStorage)。マスタはPC版（スプレッドシート）から取得。
    ============================================================ */
-const APPVER="web-2.2";
+const APPVER="web-2.3";
 /* GAS ウェブアプリの /exec URL（全iPad共通で固定） */
 const FIXED_SYNC_URL = "https://script.google.com/macros/s/AKfycbxptcYhdoz9yRrd6k5B-ly_4dahR7jsRV5E73_29kFmGFfl4CzwUtKdqpV8sSZX-ebquA/exec";
-const DEFL_RATIO=0.016;                      // 押し込むたわみ量 = 軸間距離 × 0.016（バンドー式）
+const DEFL_RATIO=0.016;                      // 押し込むたわみ量 = 軸間距離 × 0.016（三ツ星ベルト資料：スパン100mm当たり1.6mm）
 const LOAD_TOL_NEW=0.10;                     // 新品取付時の張り荷重の許容幅（初回値 ±10%）
 const NEXT_DAYS={good:90, warn:30, bad:14};  // 次回点検日の目安(日)
 const MASTER_REFRESH_HOURS=12;               // 起動時にこの時間より古ければマスタを自動更新
 const SAMPLE_NAMES=["送風機A","コンプレッサーB","搬送コンベアC"];   // 旧版の見本データ
 const SCHEDULE_MONTHS=6;                     // 点検予定を今月〜6か月先まで表示
 const WEDGE_FORMS=["3V","5V","8V"];          // ベルト長 = 型番 × 2.54mm
-/* 張り荷重表（バンドー化学カタログ値・N/本。デスクトップ版 logic.TENSION_STD と同じ）
+/* 張り荷重表（張力測定.pdf の表・N/本。デスクトップ版 logic.TENSION_STD と同じ）
    [形式, 径下限, 径上限, 初回std, 2回目std, 2回目以降std, 初回red, 2回目red, 2回目以降red]
    ウェッジベルト(3V/5V/8V)は品種共通。範囲外の径は最も近い区分を使う */
 const TENSION_STD=[
@@ -765,7 +765,7 @@ function openData(){
   <div class="dlg-body">
     <div class="sec"><h3>${ic("db")}マスタ（機器名簿・点検者・点検履歴）</h3>
       <div class="stat">最終取得 <b>${agoLabel(DB.meta.masterAt)}</b>　／　機器 <b>${DB.equipment.length}</b> 台・点検者 <b>${DB.inspectors.length}</b> 名</div>
-      <p class="muted" style="margin:6px 0 0">張り荷重表はバンドー化学のカタログ値をアプリに内蔵しています。</p>
+      <p class="muted" style="margin:6px 0 0">張り荷重表（張力測定.pdf の表）をアプリに内蔵しています。</p>
       <p class="muted" style="margin:6px 0 0">マスタはPC版で管理しています。起動時に自動で更新されます（${MASTER_REFRESH_HOURS}時間ごと）。</p>
       <div class="btns"><button class="btn2" id="pullBtn">${ic("download")}今すぐ取得</button></div></div>
     <div class="sec"><h3>${ic("upload")}点検記録の送信</h3>
