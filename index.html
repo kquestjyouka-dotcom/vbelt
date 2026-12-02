@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Vベルト点検</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1F3864">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Vベルト点検">
+<style>
+  :root{
+    --navy:#1F3864; --navy2:#2B4A80; --ink:#1B2433; --sub:#5A6474; --mute:#8A93A1;
+    --line:#E3E8EF; --bg:#F3F5F9; --card:#FFFFFF; --tint:#EEF3FA;
+    --ok:#1E7B45; --ok-bg:#E8F5EE; --warn:#B25E0C; --warn-bg:#FDF1E4; --ng:#C23A2E; --ng-bg:#FCECEA;
+    --r:16px; --shadow:0 1px 2px rgba(20,32,56,.05),0 4px 14px rgba(20,32,56,.05);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI",Meiryo,sans-serif;
+    font-size:17px; line-height:1.55; -webkit-font-smoothing:antialiased;}
+  button{font-family:inherit; cursor:pointer;}
+  .ic{width:20px; height:20px; flex:0 0 auto; fill:none; stroke:currentColor; stroke-width:2;
+    stroke-linecap:round; stroke-linejoin:round; vertical-align:-4px;}
+  .ic.lg{width:26px; height:26px;} .ic.xl{width:44px; height:44px; stroke-width:1.6;}
+
+  /* ヘッダー・タブ */
+  header{position:sticky; top:0; z-index:30; background:var(--navy); color:#fff;
+    padding:calc(env(safe-area-inset-top) + 10px) 18px 0;}
+  .hbar{display:flex; align-items:center; gap:10px; max-width:860px; margin:0 auto;}
+  .brand{display:flex; align-items:center; gap:9px; font-weight:800; font-size:19px; letter-spacing:.02em;}
+  .brand .ver{font-size:11px; font-weight:600; opacity:.65; letter-spacing:0;}
+  .hbar .sp{flex:1;}
+  .chip{display:inline-flex; align-items:center; gap:6px; border:0; border-radius:999px; padding:7px 13px;
+    font-size:14px; font-weight:700; background:rgba(255,255,255,.14); color:#fff;}
+  .chip.pending{background:#F6C57A; color:#4A2E05;} .chip.off{background:rgba(255,255,255,.1); color:#C9D3E3;}
+  .iconbtn{border:0; background:rgba(255,255,255,.14); color:#fff; width:40px; height:40px; border-radius:12px;
+    display:inline-flex; align-items:center; justify-content:center;}
+  .tabs{display:flex; gap:4px; max-width:860px; margin:12px auto 0;}
+  .tabs button{flex:1; display:flex; align-items:center; justify-content:center; gap:8px; border:0;
+    background:none; color:#AFC0DA; font-size:16px; font-weight:700; padding:11px 0 12px; border-bottom:3px solid transparent;}
+  .tabs button.on{color:#fff; border-bottom-color:#F4C99B;}
+  main{padding:16px 16px calc(env(safe-area-inset-bottom) + 40px); max-width:860px; margin:0 auto;}
+
+  /* カード・フォーム */
+  .card{background:var(--card); border-radius:var(--r); padding:18px; margin-bottom:14px; box-shadow:var(--shadow);}
+  .card h2{display:flex; align-items:center; gap:10px; font-size:17px; margin:0 0 12px; color:var(--navy);}
+  .card h2 .note{margin-left:auto; font-size:13px; font-weight:600; color:var(--mute);}
+  .num{display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:50%;
+    background:var(--navy); color:#fff; font-size:14px; font-weight:800;}
+  label{display:block; font-size:13px; font-weight:700; color:var(--sub); margin:12px 0 6px;}
+  select,input[type=text],input[type=number],input[type=date],input[type=search]{
+    width:100%; height:48px; padding:0 14px; font-size:17px; border:1.5px solid var(--line);
+    border-radius:12px; background:#fff; color:var(--ink); -webkit-appearance:none; appearance:none;}
+  select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%235A6474' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat:no-repeat; background-position:right 12px center; padding-right:40px;}
+  input:focus,select:focus{outline:none; border-color:var(--navy2); box-shadow:0 0 0 3px rgba(43,74,128,.15);}
+  .row{display:flex; gap:12px; flex-wrap:wrap;} .row>div{flex:1; min-width:150px;}
+  .muted{color:var(--mute); font-size:13px;}
+  .spec{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:14px;}
+  .spec div{background:var(--tint); border-radius:12px; padding:9px 12px;}
+  .spec b{display:block; font-size:12px; color:var(--sub); font-weight:700;}
+  .spec span{font-size:16px; font-weight:700; color:var(--navy);}
+  .spec .wide{grid-column:span 2;}
+  @media (max-width:600px){.spec{grid-template-columns:repeat(2,1fr);}}
+
+  /* ボタン */
+  .btn{display:flex; align-items:center; justify-content:center; gap:10px; width:100%; height:56px; border:0;
+    border-radius:14px; font-size:18px; font-weight:800; color:#fff; background:var(--navy);}
+  .btn:active{transform:scale(.99); opacity:.92;}
+  .btn.ok{background:var(--ok);} .btn.ghost{background:#EEF1F5; color:var(--ink);}
+  .btn2{display:inline-flex; align-items:center; gap:8px; height:44px; padding:0 16px; font-size:15px; font-weight:700;
+    border:1.5px solid var(--line); background:#fff; color:var(--navy); border-radius:12px;}
+  .btns{display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;}
+
+  /* 外観点検 */
+  .vitem{display:flex; align-items:center; gap:14px; padding:11px 0; border-top:1px solid var(--line);}
+  .vitem:first-of-type{border-top:0;}
+  .vitem .nm{flex:1; font-size:15.5px; font-weight:600;}
+  .vitem .nm small{display:block; font-size:12.5px; font-weight:500; color:var(--mute);}
+  .seg{display:flex; background:#EEF1F5; border-radius:12px; padding:3px; gap:3px;}
+  .seg button{width:76px; height:42px; border:0; border-radius:10px; background:none; font-size:15px; font-weight:700; color:var(--mute);}
+  .seg button.sel.ok{background:#fff; color:var(--ok); box-shadow:0 1px 3px rgba(0,0,0,.12);}
+  .seg button.sel.mid{background:var(--warn); color:#fff;}
+  .seg button.sel.ng{background:var(--ng); color:#fff;}
+  @media (max-width:600px){.vitem{flex-direction:column; align-items:stretch; gap:8px;} .seg button{flex:1; width:auto;}}
+
+  /* 状態表示 */
+  .state{display:flex; align-items:flex-start; gap:10px; border-radius:12px; padding:12px 14px; margin-top:12px;
+    font-size:15px; font-weight:600; background:var(--tint); color:var(--navy);}
+  .state .ic{margin-top:1px;}
+  .state.ok{background:var(--ok-bg); color:var(--ok);} .state.warn{background:var(--warn-bg); color:var(--warn);}
+  .state.ng{background:var(--ng-bg); color:var(--ng);}
+
+  /* 作業内容 */
+  .works{display:grid; grid-template-columns:repeat(3,1fr); gap:10px;}
+  .works button{display:flex; flex-direction:column; align-items:center; gap:6px; padding:14px 8px; border:1.5px solid var(--line);
+    border-radius:14px; background:#fff; color:var(--sub); font-size:16px; font-weight:800;}
+  .works button small{font-size:12px; font-weight:600; color:var(--mute);}
+  .works button.sel{border-color:var(--navy); background:var(--navy); color:#fff;}
+  .works button.sel small{color:#C9D5EA;}
+  .guide{margin-top:12px; font-size:14px; color:var(--sub); background:#F6F8FB; border-radius:12px; padding:11px 13px;}
+
+  /* 試算・測定 */
+  details.calc{background:#FFFBF3; border:1.5px dashed #E7D3AE; box-shadow:none;}
+  details.calc summary{list-style:none; display:flex; align-items:center; gap:10px; font-size:16px; font-weight:800; color:#7A5418;}
+  details.calc summary::-webkit-details-marker{display:none;}
+  details.calc summary .tag{margin-left:auto; font-size:12px; font-weight:700; background:#F3E4C5; color:#7A5418; border-radius:999px; padding:2px 10px;}
+  .measure{border:2px solid var(--navy2);}
+  .deflbox{border-radius:12px; background:var(--tint); padding:8px 14px; height:48px; display:flex; align-items:baseline; gap:6px;}
+  .deflbox b{font-size:28px; line-height:1.1; color:var(--navy); font-variant-numeric:tabular-nums;}
+  .deflbox small{font-size:14px; font-weight:700; color:var(--sub);}
+  .measure .deflbox{height:auto; padding:10px 16px;} .measure .deflbox b{font-size:36px;}
+
+  /* 判定結果 */
+  .result{border-radius:var(--r); padding:18px; margin-top:14px; border:2px solid;}
+  .result.good{background:var(--ok-bg); border-color:#9ED1B3;} .result.warn{background:var(--warn-bg); border-color:#EDC395;}
+  .result.bad{background:var(--ng-bg); border-color:#EBADA6;} .result.done{background:var(--tint); border-color:#B9C8E0;}
+  .result .head{display:flex; align-items:center; gap:10px; font-size:26px; font-weight:800;}
+  .result.good .head{color:var(--ok);} .result.warn .head{color:var(--warn);} .result.bad .head{color:var(--ng);} .result.done .head{color:var(--navy);}
+  .kv{display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 4px;}
+  .kv span{background:rgba(255,255,255,.75); border-radius:10px; padding:5px 11px; font-size:14px; font-weight:700;}
+  .result ul{margin:8px 0 0; padding-left:20px;} .result li{margin:4px 0; font-size:15px;}
+
+  /* 記録・状況 */
+  .badge{display:inline-flex; align-items:center; gap:4px; padding:3px 11px; border-radius:999px; font-size:13px; font-weight:800;}
+  .b-good{background:var(--ok-bg); color:var(--ok);} .b-warn{background:var(--warn-bg); color:var(--warn);}
+  .b-bad{background:var(--ng-bg); color:var(--ng);} .b-done{background:var(--tint); color:var(--navy);}
+  .rec{display:flex; gap:14px; align-items:flex-start; padding:14px 0; border-top:1px solid var(--line);}
+  .rec:first-child{border-top:0;}
+  .rec .date{width:92px; flex:0 0 auto; font-size:14px; font-weight:700; color:var(--sub);}
+  .rec .date small{display:block; font-weight:600; color:var(--mute);}
+  .rec .body{flex:1; min-width:0;}
+  .rec .ttl{display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-weight:800; font-size:16px;}
+  .rec .meta{margin-top:4px; font-size:13.5px; color:var(--sub); display:flex; flex-wrap:wrap; gap:4px 14px;}
+  .rec .meta .ok{color:var(--ok); font-weight:800;} .rec .meta .ng{color:var(--ng); font-weight:800;}
+  .rec.replaced{opacity:.6;}
+  .del{border:0; background:none; color:var(--mute); padding:6px;}
+  .seg.trig button{width:auto; flex:1; padding:0 14px;}
+  .seg.trig button.sel{background:var(--navy)!important; color:#fff!important;}
+  details.howto{margin:0 0 4px; background:#F6F8FB; border-radius:12px; padding:10px 14px;}
+  details.howto summary{list-style:none; display:flex; align-items:center; gap:8px; font-weight:800; color:var(--navy); cursor:pointer;}
+  details.howto summary::-webkit-details-marker{display:none;}
+  details.howto ol{margin:8px 0 2px; padding-left:22px; font-size:14.5px;} details.howto li{margin:4px 0;}
+  button:disabled{opacity:.45;}
+  .sched-row{cursor:pointer; align-items:center;} .sched-row>.ic{color:var(--mute);}
+  .sched-row:active{background:#F6F8FB;}
+  .tiles{display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:14px;}
+  .tile{background:#fff; border-radius:var(--r); padding:16px; box-shadow:var(--shadow);}
+  .tile b{display:block; font-size:34px; line-height:1.1; font-variant-numeric:tabular-nums;}
+  .tile span{font-size:13px; font-weight:700; color:var(--sub);}
+  .tile.ng b{color:var(--ng);} .tile.warn b{color:var(--warn);} .tile.info b{color:var(--navy);}
+  .empty{text-align:center; padding:34px 16px; color:var(--sub);}
+  .empty .ic{color:var(--mute); margin-bottom:6px;}
+  .empty p{margin:6px 0 16px;}
+
+  /* お知らせ・ダイアログ */
+  .notice{display:flex; align-items:center; gap:12px; background:var(--warn-bg); color:#6B3A07; border-radius:14px;
+    padding:12px 14px; margin-bottom:14px; font-size:14.5px; font-weight:600;}
+  .notice .btn2{margin-left:auto; flex:0 0 auto;}
+  dialog{border:0; border-radius:20px; padding:0; width:min(94vw,600px); box-shadow:0 20px 60px rgba(0,0,0,.25);}
+  dialog::backdrop{background:rgba(15,25,45,.45);}
+  .dlg-head{display:flex; align-items:center; gap:10px; padding:18px 20px; border-bottom:1px solid var(--line);
+    font-size:18px; font-weight:800; color:var(--navy);}
+  .dlg-head .x{margin-left:auto; border:0; background:#EEF1F5; border-radius:10px; width:36px; height:36px; color:var(--sub);}
+  .dlg-body{padding:6px 20px 20px; max-height:75vh; overflow:auto;}
+  .sec{padding:14px 0; border-top:1px solid var(--line);} .sec:first-child{border-top:0;}
+  .sec h3{display:flex; align-items:center; gap:8px; font-size:15px; margin:0 0 6px; color:var(--ink);}
+  .stat{font-size:14px; color:var(--sub);} .stat b{color:var(--ink);}
+  .hide{display:none!important;}
+  #toast{position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom) + 28px); transform:translateX(-50%);
+    background:#1B2433; color:#fff; padding:13px 20px; border-radius:14px; font-size:15px; font-weight:600;
+    z-index:99; box-shadow:0 8px 24px rgba(0,0,0,.25); transition:opacity .25s; display:flex; align-items:center; gap:8px;}
+  .overlay{position:fixed; inset:0; z-index:9998; background:rgba(243,245,249,.94); display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:14px; text-align:center; padding:24px; font-size:16px; font-weight:700; color:var(--navy);}
+  .spinner{width:38px; height:38px; border:4px solid #D5DEEB; border-top-color:var(--navy); border-radius:50%; animation:spin .9s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-logo" viewBox="0 0 24 24"><circle cx="7" cy="12" r="4.5"/><circle cx="18" cy="12" r="2.8"/><path d="M7 7.5 18 9.2M7 16.5l11-1.7"/></symbol>
+  <symbol id="i-inspect" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/><path d="M12 7v5l4 2"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></symbol>
+  <symbol id="i-sync" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m8.5 12 2.5 2.5 4.5-5"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h16.9a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-ng" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/></symbol>
+  <symbol id="i-replace" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></symbol>
+  <symbol id="i-calc" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h.01M12 19h.01M16 19h.01"/></symbol>
+  <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0z"/><path d="m14.5 12.5 2-2M11.5 9.5l2-2M8.5 6.5l2-2M17.5 15.5l2-2"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"/><path d="M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-offline" viewBox="0 0 24 24"><path d="m2 2 20 20"/><path d="M8.5 16.4a5 5 0 0 1 7 0M2 8.8a15 15 0 0 1 4.2-2.8M10.7 5a15 15 0 0 1 11.3 3.8M5 12.9a10 10 0 0 1 5.2-2.7M16.8 10.7a10 10 0 0 1 2.2 2.2M12 20h.01"/></symbol>
+</svg>
+
+<header>
+  <div class="hbar">
+    <div class="brand"><svg class="ic lg"><use href="#i-logo"/></svg>Vベルト点検<span class="ver" id="ver"></span></div>
+    <span class="sp"></span>
+    <button class="chip" id="syncBtn" onclick="syncNow(true)"></button>
+    <button class="iconbtn" onclick="openData()" aria-label="同期・設定"><svg class="ic"><use href="#i-settings"/></svg></button>
+  </div>
+  <nav class="tabs" id="nav"></nav>
+</header>
+<main id="main"></main>
+<dialog id="dlg"></dialog>
+
+<script>
+"use strict";
+/* ============================================================
+   Vベルト点検（iPad・単一HTML・オフライン対応・ルールベース判定）
+   データは端末内(localStorage)。マスタはPC版（スプレッドシート）から取得。
+   ============================================================ */
+const APPVER="web-2.2";
+/* GAS ウェブアプリの /exec URL（全iPad共通で固定） */
+const FIXED_SYNC_URL = "https://script.google.com/macros/s/AKfycbxptcYhdoz9yRrd6k5B-ly_4dahR7jsRV5E73_29kFmGFfl4CzwUtKdqpV8sSZX-ebquA/exec";
+const DEFL_RATIO=0.016;                      // 押し込むたわみ量 = 軸間距離 × 0.016（バンドー式）
+const LOAD_TOL_NEW=0.10;                     // 新品取付時の張り荷重の許容幅（初回値 ±10%）
+const NEXT_DAYS={good:90, warn:30, bad:14};  // 次回点検日の目安(日)
+const MASTER_REFRESH_HOURS=12;               // 起動時にこの時間より古ければマスタを自動更新
+const SAMPLE_NAMES=["送風機A","コンプレッサーB","搬送コンベアC"];   // 旧版の見本データ
+const SCHEDULE_MONTHS=6;                     // 点検予定を今月〜6か月先まで表示
+const WEDGE_FORMS=["3V","5V","8V"];          // ベルト長 = 型番 × 2.54mm
+/* 張り荷重表（バンドー化学カタログ値・N/本。デスクトップ版 logic.TENSION_STD と同じ）
+   [形式, 径下限, 径上限, 初回std, 2回目std, 2回目以降std, 初回red, 2回目red, 2回目以降red]
+   ウェッジベルト(3V/5V/8V)は品種共通。範囲外の径は最も近い区分を使う */
+const TENSION_STD=[
+  ["A",65,80,12,10,8,16,14,11],["A",81,90,14,12,9,19,17,13],["A",91,105,17,14,11,23,20,16],["A",106,null,18,16,12,26,24,19],
+  ["B",115,135,21,18,14,32,28,22],["B",136,160,26,23,18,38,33,26],["B",161,null,28,25,19,41,36,28],
+  ["C",175,205,41,35,27,59,51,39],["C",206,255,49,42,32,71,61,47],["C",256,null,58,50,38,80,71,55],
+  ["3V",67,90,25,22,18,null,null,null],["3V",91,115,28,25,20,null,null,null],["3V",116,150,33,29,23,null,null,null],
+  ["5V",151,180,38,33,25,null,null,null],["5V",181,230,85,75,58,null,null,null],["5V",231,310,104,90,70,null,null,null],["5V",311,400,122,106,82,null,null,null],
+  ["8V",315,420,227,197,153,null,null,null],["8V",421,520,254,222,174,null,null,null],["8V",521,630,273,237,184,null,null,null],
+];
+const VISUAL=[
+  ["crack","ひび割れ・欠け・断線","ベルトの破損"],
+  ["abrasion","摩耗・テカリ","ベルト表面の光沢"],
+  ["oil","油・水・薬品の付着",""],
+  ["noise","異音","鳴き・すべり音"],
+  ["vibration","異常な振動・発熱","運転中"],
+  ["pulley","プーリー溝の摩耗・沈み込み","ベルトの底打ち"],
+  ["alignment","片寄り・片減り","芯ずれの兆候"],
+];
+const ADVICE={
+  crack:"ひび割れ・欠け・断線は破断の前兆です。進行している場合は交換してください。",
+  abrasion:"表面の摩耗・テカリはすべりの疑いがあります。張り荷重を確認してください。",
+  oil:"付着物の発生源を特定して取り除いてください。ゴムの劣化を早めます。",
+  noise:"鳴き・すべり音は張り不足の可能性があります。張りを調整してください。",
+  vibration:"異常な振動・発熱は軸受の不良や芯ずれの可能性があります。",
+  pulley:"溝の摩耗や底打ちはすべりの原因になります。プーリーの交換も検討してください。",
+  alignment:"片寄り・片減りは芯ずれの兆候です。プーリーの芯出しを行ってください。",
+};
+function ic(name,cls){return `<svg class="ic ${cls||""}"><use href="#i-${name}"/></svg>`;}
+
+/* ---------- データ層 ---------- */
+const SEED={equipment:[],tension:[],inspectors:[],inspections:[],settings:{syncUrl:""},meta:{masterAt:null},seq:1};
+let DB=load();
+function load(){
+  let d=null;
+  try{const s=localStorage.getItem("vbelt_db"); if(s)d=JSON.parse(s);}catch(e){}
+  if(!d)return JSON.parse(JSON.stringify(SEED));
+  for(const k in SEED) if(!(k in d)) d[k]=JSON.parse(JSON.stringify(SEED[k]));
+  // 旧版の見本データ（未取得のまま残っているもの）は表示しない
+  if(!d.meta.masterAt && d.equipment.length && d.equipment.every(e=>SAMPLE_NAMES.includes(e.name))){
+    d.equipment=[]; d.tension=[]; d.inspectors=[];
+  }
+  return d;
+}
+function save(){localStorage.setItem("vbelt_db",JSON.stringify(DB));}
+function nextId(){return DB.seq=(DB.seq||1)+1;}
+
+/* ---------- 計算（デスクトップ版 logic.py と同じ） ---------- */
+function toNum(v){if(v===null||v===undefined||v==="")return null; const f=Number(v); return isNaN(f)?null:f;}
+function fmt(n){return n===null||n===undefined?"—":String(+n);}
+function calcSpan(form,typeNo,small,large){
+  const n=toNum(typeNo),s=toNum(small),l=toNum(large);
+  if(!form||n===null||s===null||l===null||n<=0||s<=0||l<=0)return null;
+  const L=n*(WEDGE_FORMS.includes(form)?2.54:25.4);
+  const D=Math.max(s,l),d=Math.min(s,l);
+  const b=L-Math.PI*(D+d)/2;
+  const disc=b*b-2*(D-d)*(D-d);
+  if(!(disc>=0))return null;
+  const val=(b+Math.sqrt(disc))/4;
+  return isNaN(val)?null:Math.round(val);
+}
+function effSpan(e){const a=toNum(e.span_actual); if(a!==null&&a>0)return a; return calcSpan(e.belt_form,e.belt_type_no,e.pulley_small,e.pulley_large);}
+/* 最新の実測軸間距離（作業区分ありの記録から） */
+function latestSpan(name){let best=null;
+  for(const r of DB.inspections){ if(r.equip!==name||!r.work_type)continue; const sp=toNum(r.span);
+    if(sp&&(!best||String(r.date)>=best.date))best={date:String(r.date),sp};}
+  return best?best.sp:null;}
+function spanNow(e){return latestSpan(e.name)??effSpan(e);}
+function deflTarget(span){const sp=toNum(span); if(sp===null||sp<=0)return null; return Math.round(sp*DEFL_RATIO*10)/10;}
+/* 荷重表の該当行 {row, inRange}（該当形式なし→row=null） */
+function tensionRow(e){
+  const s=toNum(e.pulley_small); const rows=TENSION_STD.filter(r=>r[0]===String(e.belt_form||"").trim());
+  if(!rows.length||s===null)return{row:null,inRange:null};
+  for(const r of rows) if(r[1]<=s&&(r[2]===null||s<=r[2]))return{row:r,inRange:true};
+  if(s<rows[0][1])return{row:rows[0],inRange:false};
+  const last=rows[rows.length-1]; if(last[2]!==null&&s>last[2])return{row:last,inRange:false};
+  let best=rows[0],bd=1e9; for(const r of rows){const d=Math.min(Math.abs(s-r[1]),Math.abs(s-(r[2]??r[1]))); if(d<bd){bd=d;best=r;}}
+  return{row:best,inRange:false};
+}
+/* 基準張り荷重(N/本) when: new=初回(取付時) / use=2回目 / late=2回目以降 */
+function lookupLoad(e,when){
+  const {row}=tensionRow(e); if(!row)return null;
+  const i={new:3,use:4,late:5}[when];
+  return (e.grade==="レッド"&&row[i+3]!==null)?row[i+3]:row[i];
+}
+/* 張り荷重の適正範囲: 新品取付=初回値±10% ／ 既存ベルト=2回目値〜初回値 */
+function loadRange(e,basis){
+  const nw=lookupLoad(e,"new"),use=lookupLoad(e,"use");
+  if(basis==="new") return nw===null?[null,null]:[Math.round(nw*(1-LOAD_TOL_NEW)),Math.round(nw*(1+LOAD_TOL_NEW))];
+  if(use===null) return [null,null];
+  return [use,(nw!==null&&nw>=use)?nw:Math.round(use*1.15)];
+}
+function tensionVerdict(load,lo,up){
+  const ld=toNum(load); lo=toNum(lo); up=toNum(up);
+  if(ld===null)return{txt:"張り荷重が未入力です",ok:null};
+  if(lo===null||up===null)return{txt:fmt(ld)+" N（荷重表に基準値がないため判定できません）",ok:null};
+  if(lo<=ld&&ld<=up)return{txt:"適正です　"+fmt(ld)+" N（基準 "+lo+"〜"+up+" N）",ok:true};
+  if(ld<lo)return{txt:"張り不足です　"+fmt(ld)+" N（下限 "+lo+" N より "+fmt(Math.round((lo-ld)*10)/10)+" N 低い）",ok:false};
+  return{txt:"張り過ぎです　"+fmt(ld)+" N（上限 "+up+" N より "+fmt(Math.round((ld-up)*10)/10)+" N 高い）",ok:false};
+}
+function severity(vis,ok){
+  let sc=0; for(const[k]of VISUAL){const v=(vis[k]||"").trim(); if(v==="×")sc+=2; else if(v==="△")sc+=1;}
+  if((vis.crack||"").trim()==="×")sc+=2;
+  if(ok===false)sc+=2;
+  return sc;
+}
+function beltCondition(vis){
+  const x=VISUAL.filter(([k])=>(vis[k]||"").trim()==="×").length;
+  const tri=VISUAL.filter(([k])=>(vis[k]||"").trim()==="△").length;
+  if((vis.crack||"").trim()==="×"||x>=2)return{cond:"要交換",reason:"ひび割れ・欠け・断線または重度の不良があります。早急に交換してください。"};
+  if(x===1)return{cond:"要交換",reason:"不良箇所があります。早めの交換をおすすめします。"};
+  if(tri>=2)return{cond:"要注意",reason:"注意箇所があります。次回点検で経過を確認してください。"};
+  return{cond:"良好",reason:"外観に異常はありません。継続して使用できます。"};
+}
+/* 総合判定（デスクトップ版 judge_inspection と同じ） */
+function judgeInspection(vis,work,ok){
+  const {cond,reason:r0}=beltCondition(vis); let reason=r0;
+  if(work==="交換"){
+    let c="ベルトを交換し、張り調整を行いました。"; if(ok===false)c+="張りが基準外のため再調整が必要です。";
+    return{judge:"交換済",comment:c,nextDays:NEXT_DAYS.good};
+  }
+  let judge=cond;
+  if(cond==="要交換"){ if(work==="張り調整")reason+="（張りは調整済み）"; }
+  else if(ok===false){ judge="要注意"; reason="張りが基準外です。軸間距離を調整して適正な張りにしてください。"; }
+  else if(work==="張り調整"){ reason="張り調整を行い、適正な張りにしました。"+(cond==="良好"?"":reason); }
+  const days=judge==="要交換"?NEXT_DAYS.bad:(judge==="要注意"?NEXT_DAYS.warn:NEXT_DAYS.good);
+  return{judge,comment:reason,nextDays:days};
+}
+function addDays(iso,days){const d=iso?new Date(iso):new Date(); d.setDate(d.getDate()+days); return d.toISOString().slice(0,10);}
+function today(){return new Date().toISOString().slice(0,10);}
+function mdLabel(iso){if(!iso)return"—"; const p=String(iso).slice(0,10).split(/[-/]/); return p.length===3?(+p[1])+"/"+(+p[2]):iso;}
+function agoLabel(iso){if(!iso)return"未取得"; const d=new Date(iso); const m=Math.round((Date.now()-d)/60000);
+  if(m<1)return"たった今"; if(m<60)return m+"分前"; if(m<1440)return Math.round(m/60)+"時間前";
+  return (d.getMonth()+1)+"/"+d.getDate()+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");}
+
+/* ---------- 集計 ---------- */
+function lastCheck(name){let best=null; for(const r of DB.inspections) if(r.equip===name&&r.date&&(!best||r.date>best))best=r.date; return best;}
+function lastReplace(name){let best=null; for(const r of DB.inspections) if(r.equip===name&&r.replace_date&&(!best||r.replace_date>best))best=r.replace_date; return best;}
+const JUDGE_UI={
+  "良好":{cls:"good",badge:"b-good",icon:"ok"},
+  "要注意":{cls:"warn",badge:"b-warn",icon:"warn"},
+  "要交換":{cls:"bad",badge:"b-bad",icon:"ng"},
+  "交換済":{cls:"done",badge:"b-done",icon:"replace"},
+};
+function judgeBadge(j){const u=JUDGE_UI[j]||JUDGE_UI["良好"]; return `<span class="badge ${u.badge}">${esc(j||"")}</span>`;}
+
+/* ============================================================
+   画面
+   ============================================================ */
+const TABS=[["inspect","inspect","点検"],["sched","calendar","予定"],["records","history","記録"],["dash","gauge","状況"]];
+let tab="inspect";
+function render(){
+  document.getElementById("ver").textContent=APPVER;
+  document.getElementById("nav").innerHTML=TABS.map(([id,icon,label])=>
+    `<button class="${id===tab?"on":""}" data-tab="${id}">${ic(icon)}${label}</button>`).join("");
+  document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>{tab=b.dataset.tab; render(); window.scrollTo(0,0);});
+  const m=document.getElementById("main"); m.innerHTML="";
+  if(!DB.meta.masterAt||DB.meta.masterErr) m.insertAdjacentHTML("beforeend",masterNotice());
+  ({inspect:renderInspect,sched:renderSchedule,records:renderRecords,dash:renderDash}[tab])(m);
+  const nb=m.querySelector("#noticePull"); if(nb)nb.onclick=()=>pullMaster(true);
+  updateSyncBadge();
+}
+function masterNotice(){
+  const msg=DB.meta.masterErr
+    ? "マスタの更新に失敗しました（"+esc(DB.meta.masterErr)+"）。電波の良い場所で再取得してください。"
+    : "機器名簿などのマスタがまだ取得されていません。";
+  return `<div class="notice">${ic("info")}<div>${msg}</div><button class="btn2" id="noticePull">${ic("download")}マスタを取得</button></div>`;
+}
+
+/* ---- 点検入力（① 外観 → ② ベルトをどうするか → ③ 張りを測る・調整 → ④ 記録）---- */
+const TRIGGERS=["周期点検","日常点検で異常あり"];
+const MODES={
+  keep:["eye","このまま使う","張りを測る"],
+  replace:["replace","ベルトを交換する","交換後に張りを調整"],
+  defer:["warn","今は交換できない","要交換として記録"],
+};
+let cur={equip:null,trigger:TRIGGERS[0],vis:{},mode:null,span:null,load:null,history:[],
+  date:today(),repDate:today(),inspector:"",filter:""};
+function eqByName(n){return DB.equipment.find(x=>x.name===n);}
+function setEquip(name){
+  const e=eqByName(name);
+  Object.assign(cur,{equip:name,vis:{},mode:"keep",span:e?spanNow(e):null,load:null,history:[]});
+}
+function stateCls(ok){return ok===true?"ok":(ok===false?"ng":"");}
+function curWork(){return cur.mode==="replace"?"交換":(cur.history.length?"張り調整":"点検のみ");}
+function curRange(e){return loadRange(e,cur.mode==="replace"?"new":"use");}
+function measuring(){return cur.mode==="keep"||cur.mode==="replace";}
+
+function renderInspect(m){
+  if(!DB.equipment.length){
+    m.insertAdjacentHTML("beforeend",`<div class="card empty">${ic("db","xl")}<h2 style="justify-content:center">機器が登録されていません</h2>
+      <p>PC版（スプレッドシート）から機器名簿を取得してください。</p>
+      <button class="btn" id="emptyPull" style="max-width:320px;margin:0 auto">${ic("download")}マスタを取得</button></div>`);
+    m.querySelector("#emptyPull").onclick=()=>pullMaster(true);
+    return;
+  }
+  if(!cur.equip||!eqByName(cur.equip))setEquip(DB.equipment[0].name);
+  const e=eqByName(cur.equip);
+  const bt=e.belt_form?(e.belt_form+"-"+(e.belt_type_no??"")):"—";
+  const ru=loadRange(e,"use"),rn=loadRange(e,"new");
+  const list=DB.equipment.filter(x=>!cur.filter||x.name.includes(cur.filter)||x.name===cur.equip);
+  const info=latestInfo(e), nd=nextInspection(info);
+  const num=(id,v,step,ph)=>`<input type="number" id="${id}" inputmode="decimal" step="${step}" placeholder="${ph}" value="${v??""}">`;
+
+  m.insertAdjacentHTML("beforeend",`
+  <div class="card">
+    <h2>${ic("logo")}点検する機器</h2>
+    <div class="row">
+      <div style="flex:1.2"><input type="search" id="flt" placeholder="機器名で絞り込み" value="${esc(cur.filter)}"></div>
+      <div style="flex:2"><select id="eq">${list.map(x=>`<option ${x.name===cur.equip?"selected":""}>${esc(x.name)}</option>`).join("")}</select></div>
+    </div>
+    <label>点検のきっかけ</label>
+    <div class="seg trig">${TRIGGERS.map(t=>`<button data-t="${t}" class="${cur.trigger===t?"sel ok":""}">${t}</button>`).join("")}</div>
+    <div class="spec">
+      <div><b>ベルト型番</b><span>${esc(bt)}</span></div>
+      <div><b>本数・品種</b><span>${e.belt_count??"—"}本・${esc(e.grade||"スタンダード")}</span></div>
+      <div><b>小プーリー径</b><span>${e.pulley_small??"—"} mm</span></div>
+      <div><b>前回の軸間距離</b><span>${latestSpan(e.name)??e.span_actual??"—"} mm</span></div>
+      <div class="wide"><b>基準張り荷重（1本あたり）${tensionRow(e).inRange===false?'<em style="color:var(--warn);font-style:normal">　径が範囲外・近い区分を適用</em>':""}</b><span>今のベルト ${fmt(ru[0])}〜${fmt(ru[1])} N　／　新品 ${fmt(rn[0])}〜${fmt(rn[1])} N</span></div>
+      <div><b>前回点検</b><span>${info&&info.date||"—"}</span></div>
+      <div><b>次回点検</b><span>${nd?nd+dueLabel(nd):"—"}</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">1</span>外観を点検する</h2>
+    ${VISUAL.map(([k,label,sub])=>`<div class="vitem"><div class="nm">${label}${sub?`<small>${sub}</small>`:""}</div>
+      <div class="seg" data-k="${k}"><button class="ok" data-v="✓">良好</button><button class="mid" data-v="△">要注意</button><button class="ng" data-v="×">不良</button></div></div>`).join("")}
+    <div class="state" id="condBox"></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">2</span>ベルトをどうするか選ぶ</h2>
+    <div class="guide" id="modeHint"></div>
+    <div class="works" id="modes" style="margin-top:10px"></div>
+    <div id="repWrap" class="hide"><label>ベルト交換日</label><input type="date" id="rd" value="${cur.repDate}"></div>
+  </div>
+
+  <div class="card measure" id="measCard">
+    <h2><span class="num">3</span><span id="measTitle"></span><span class="note" id="attempt"></span></h2>
+    <details class="howto"><summary>${ic("info")}張力計の使い方</summary>
+      <ol>
+        <li>軸間距離（スパン）を測って入力すると、<b>たわみ量</b>（軸間距離×0.016）が出ます。</li>
+        <li>張力計の<b>たわみ測定用リング</b>をたわみ量の目盛りに、<b>張り荷重用リング</b>を<b>0</b>に合わせます。</li>
+        <li>スパンの中央を押し、たわみリングが<b>両プーリーの外周を結ぶ線</b>（複数本掛けは隣のベルトの上面）に重なるまで押します。</li>
+        <li>張り荷重用リングが止まった目盛りが<b>張り荷重（N）</b>です。</li>
+      </ol></details>
+    <div class="row">
+      <div><label>(1) 軸間距離（mm）</label>${num("span",cur.span,1,"例 1746")}</div>
+      <div><label>たわみ測定用リングの位置</label><div class="deflbox" id="defl"></div></div>
+    </div>
+    <label>(2) 張り荷重（N）<span class="muted">　リングが止まった目盛り</span></label>${num("load",cur.load,0.5,"テンションメーターの値")}
+    <p class="muted" id="basis" style="margin:6px 0 0"></p>
+    <div class="state" id="verd"></div>
+    <div class="btns" id="againWrap"><button class="btn2" id="again">${ic("wrench")}軸間距離を調整した → もう一度測る</button></div>
+    <p class="muted" id="hist" style="margin:8px 0 0"></p>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">4</span>記録する</h2>
+    <div class="row">
+      <div><label>点検日</label><input type="date" id="dt" value="${cur.date}"></div>
+      <div><label>点検者</label><select id="insp"><option value="">選択してください</option>${DB.inspectors.map(n=>`<option ${n===cur.inspector?"selected":""}>${esc(n)}</option>`).join("")}</select></div>
+    </div>
+    <div class="state" id="preview"></div>
+    <div style="margin-top:14px"><button class="btn ok" id="saveBtn">${ic("archive")}この内容で記録する</button></div>
+  </div>`);
+
+  const $=id=>m.querySelector("#"+id);
+  $("flt").oninput=ev=>{cur.filter=ev.target.value.trim();
+    const hits=DB.equipment.filter(x=>!cur.filter||x.name.includes(cur.filter));
+    $("eq").innerHTML=hits.map(x=>`<option ${x.name===cur.equip?"selected":""}>${esc(x.name)}</option>`).join("")||'<option value="">該当なし</option>';
+    if(hits.length&&!hits.some(x=>x.name===cur.equip)){setEquip(hits[0].name); render(); document.getElementById("flt").focus();}};
+  $("eq").onchange=ev=>{if(ev.target.value){setEquip(ev.target.value); render();}};
+  m.querySelectorAll(".trig button").forEach(b=>b.onclick=()=>{cur.trigger=b.dataset.t;
+    m.querySelectorAll(".trig button").forEach(x=>x.className=x===b?"sel ok":"");});
+  m.querySelectorAll(".seg[data-k]").forEach(seg=>{
+    const k=seg.dataset.k;
+    seg.querySelectorAll("button").forEach(b=>{
+      if((cur.vis[k]||"✓")===b.dataset.v)b.classList.add("sel");
+      b.onclick=()=>{cur.vis[k]=b.dataset.v;
+        seg.querySelectorAll("button").forEach(x=>x.classList.remove("sel")); b.classList.add("sel"); fitMode(); upd();};
+    });
+  });
+  $("rd").onchange=ev=>cur.repDate=ev.target.value;
+  ["span","load"].forEach(id=>$(id).oninput=ev=>{cur[id]=toNum(ev.target.value); upd();});
+  $("again").onclick=()=>{
+    const [lo,up]=curRange(e); cur.history.push({span:cur.span,load:cur.load,ok:tensionVerdict(cur.load,lo,up).ok});
+    cur.load=null; $("load").value=""; upd(); $("span").focus(); $("span").select();};
+  $("dt").onchange=ev=>cur.date=ev.target.value;
+  $("insp").onchange=ev=>cur.inspector=ev.target.value;
+  $("saveBtn").onclick=()=>saveInspection(e);
+
+  /* 外観の結果に合う選択肢だけを出す（良好・要注意→このまま使う/交換、要交換→交換/今はできない） */
+  function fitMode(){
+    const ng=beltCondition(cur.vis).cond==="要交換";
+    if(cur.mode==="keep"&&ng)cur.mode=null;
+    if(cur.mode==="defer"&&!ng)cur.mode="keep";
+    if(!cur.mode&&!ng)cur.mode="keep";
+    const shown=ng?["replace","defer"]:["keep","replace"];
+    $("modes").style.gridTemplateColumns="repeat(2,1fr)";
+    $("modes").innerHTML=shown.map(k=>{const [icn,t,s]=MODES[k];
+      return `<button data-m="${k}" class="${cur.mode===k?"sel":""}">${ic(icn,"lg")}${t}<small>${s}</small></button>`;}).join("");
+    $("modes").querySelectorAll("button").forEach(b=>b.onclick=()=>{
+      const was=cur.mode; cur.mode=b.dataset.m;
+      if((was==="replace")!==(cur.mode==="replace")){cur.history=[]; cur.load=null; $("load").value="";}
+      fitMode(); upd();
+      if(measuring())$("measCard").scrollIntoView({behavior:"smooth",block:"start"});});
+  }
+  function setState(el,cls,icon,html){el.className="state "+cls; el.innerHTML=ic(icon)+"<div>"+html+"</div>";}
+  function upd(){
+    const {cond,reason}=beltCondition(cur.vis);
+    setState($("condBox"),cond==="要交換"?"ng":(cond==="良好"?"ok":"warn"),JUDGE_UI[cond].icon,"外観の判定：<b>"+cond+"</b>　"+esc(reason));
+    const h=$("modeHint");
+    if(cond==="要交換"){h.className="state ng"; h.innerHTML=ic("warn")+"<div>外観が「要交換」です。ベルトを交換するか、今は交換できないかを選んでください。</div>";}
+    else{h.className="guide"; h.textContent="外観は使える状態です。通常は「このまま使う」で張りを測ります。";}
+    $("repWrap").classList.toggle("hide",cur.mode!=="replace");
+    $("measCard").classList.toggle("hide",!measuring());
+    const [lo,up]=curRange(e);
+    let ok=null;
+    if(measuring()){
+      $("measTitle").textContent=cur.mode==="replace"?"新しいベルトの張りを調整する":"張りを測る";
+      $("attempt").textContent="測定 "+(cur.history.length+1)+"回目"+(cur.history.length?"（調整後）":"");
+      const d=deflTarget(cur.span);
+      $("defl").innerHTML=d!==null?`<b>${d.toFixed(1)}</b><small>mm</small>`:'<span class="muted">軸間距離を入力すると表示</span>';
+      $("basis").textContent="基準 "+fmt(lo)+"〜"+fmt(up)+" N（"+(cur.mode==="replace"?"新品取付時：初回値±10%":"今のベルト：2回目値〜初回値")+"）";
+      const v=tensionVerdict(cur.load,lo,up); ok=v.ok;
+      let msg=esc(v.txt);
+      if(ok===false)msg+="<br>→ 軸間距離を"+(toNum(cur.load)<lo?"広げて張りを強く":"狭めて張りを弱く")+"し、「もう一度測る」を押して測り直してください。";
+      if(ok===true)msg+="<br>→ ④へ進んで記録してください。";
+      setState($("verd"),stateCls(ok),ok===true?"ok":(ok===false?"warn":"info"),msg);
+      $("againWrap").classList.toggle("hide",ok!==false);
+      $("hist").textContent=cur.history.length?"調整前の測定： "+cur.history.map((x,i)=>(i+1)+"回目 "+x.span+"mm・"+x.load+"N").join("　／　"):"";
+    }
+    const p=$("preview");
+    if(!cur.mode){setState(p,"","info","② でベルトをどうするか選んでください。"); $("saveBtn").disabled=true; return;}
+    $("saveBtn").disabled=false;
+    const j=judgeInspection(cur.vis,curWork(),ok);
+    const u=JUDGE_UI[j.judge]||JUDGE_UI["良好"];
+    setState(p,u.cls==="bad"?"ng":(u.cls==="good"?"ok":(u.cls==="warn"?"warn":"")),u.icon,
+      "記録する内容：<b>"+j.judge+"</b>（作業："+curWork()+(measuring()&&cur.span&&cur.load?"・軸間 "+cur.span+"mm・張り "+cur.load+"N":"")+"）<br>"+esc(j.comment));
+  }
+  fitMode(); upd();
+}
+function dueLabel(nd){const d=Math.round((dateOf(nd)-dateOf(todayIso()))/86400000);
+  return d<0?`（期限切れ ${-d}日）`:(d===0?"（今日）":`（あと${d}日）`);}
+
+function saveInspection(e){
+  const meas=measuring();
+  if(cur.mode==="replace"&&(cur.span===null||cur.load===null)){alert("交換した場合は、③の軸間距離と張り荷重を入力してください。");return;}
+  if(cur.mode==="keep"&&(cur.span===null||cur.load===null)&&!confirm("張りを測らずに記録しますか？"))return;
+  for(const[k]of VISUAL) if(!cur.vis[k])cur.vis[k]="✓";
+  const [lo,up]=curRange(e);
+  const v=meas?tensionVerdict(cur.load,lo,up):{ok:null};
+  if(v.ok===false&&!confirm("張り荷重が基準外のままです。このまま記録しますか？\n調整する場合は「キャンセル」を押し、軸間距離を調整して測り直してください。"))return;
+  const work=curWork();
+  const j=judgeInspection(cur.vis,work,v.ok);
+  let comment=j.comment;
+  if(cur.trigger!==TRIGGERS[0])comment="［"+cur.trigger+"］"+comment;
+  if(cur.history.length)comment+="（調整前 "+cur.history[0].span+"mm・"+cur.history[0].load+"N）";
+  const rec={id:nextId(),uid:newUid(),synced:false,
+    date:cur.date,equip:e.name,inspector:cur.inspector,belt_count:e.belt_count,
+    belt_type:(e.belt_form?e.belt_form+"-"+(e.belt_type_no??""):""),
+    work_type:work,span:meas?cur.span:null,span_ref:effSpan(e),deflection:meas?deflTarget(cur.span):null,
+    tension_load:meas?cur.load:null,load_lower:meas?lo:null,load_upper:meas?up:null,
+    judge:j.judge,severity:severity(cur.vis,v.ok),comment,
+    next_date:addDays(cur.mode==="replace"?cur.repDate:cur.date,j.nextDays),
+    vis:JSON.parse(JSON.stringify(cur.vis)),replace_date:cur.mode==="replace"?cur.repDate:""};
+  DB.inspections.push(rec); save();
+  toast("記録しました（"+j.judge+"）","ok");
+  setEquip(e.name); tab="records"; render(); window.scrollTo(0,0);
+  if(navigator.onLine) syncNow(false);
+}
+
+/* ---- 点検記録 ---- */
+function renderRecords(m){
+  const recs=[...DB.inspections].sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.id-a.id));
+  const c=document.createElement("div"); c.className="card";
+  c.innerHTML=`<h2>${ic("history")}点検記録<span class="note">${recs.length}件</span></h2>`;
+  if(!recs.length){
+    c.innerHTML+=`<div class="empty">${ic("history","xl")}<p>まだ記録がありません。</p>
+      <button class="btn" style="max-width:280px;margin:0 auto" onclick="tab='inspect';render()">${ic("plus")}点検を始める</button></div>`;
+    m.appendChild(c); return;
+  }
+  c.innerHTML+=recs.map(r=>{
+    const tv=tensionVerdict(r.tension_load,r.load_lower,r.load_upper);
+    const meta=[r.belt_type&&esc(r.belt_type), r.work_type&&esc(r.work_type),
+      r.span!=null&&("軸間 "+r.span+" mm"), r.deflection!=null&&("たわみ "+r.deflection+" mm"),
+      r.tension_load!=null&&(`<span class="${tv.ok===true?"ok":(tv.ok===false?"ng":"")}">張り ${r.tension_load} N</span>`),
+      r.next_date&&("次回 "+r.next_date), r.replace_date&&("交換 "+r.replace_date)].filter(Boolean);
+    return `<div class="rec ${r.replace_date?"replaced":""}">
+      <div class="date">${mdLabel(r.date)}<small>${String(r.date||"").slice(0,4)}</small></div>
+      <div class="body"><div class="ttl">${esc(r.equip||"")}${judgeBadge(r.judge)}${r.synced?"":'<span class="badge b-warn">未送信</span>'}</div>
+        <div class="meta">${meta.map(x=>`<span>${x}</span>`).join("")}</div></div>
+      <button class="del" onclick="delRec(${r.id})" aria-label="削除">${ic("trash")}</button></div>`;
+  }).join("");
+  m.appendChild(c);
+}
+function delRec(id){if(!confirm("この記録を削除しますか？\n（PCへ送信済みの記録は、PC版では削除されません）"))return;
+  DB.inspections=DB.inspections.filter(r=>r.id!==id); save(); render();}
+
+/* ---- 点検予定（今月〜6か月先） ---- */
+function isoDate(v){const m=String(v||"").match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/);
+  return m?m[1]+"-"+m[2].padStart(2,"0")+"-"+m[3].padStart(2,"0"):"";}
+function dateOf(iso){const [y,m,d]=iso.split("-").map(Number); return new Date(y,m-1,d);}
+function isoOf(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function todayIso(){return isoOf(new Date());}
+/* 機器ごとの最新点検: PC版から配信された履歴(e.last)と、この端末の記録の新しい方 */
+function latestInfo(e){
+  let best=e.last&&e.last.date?{date:isoDate(e.last.date),judge:e.last.judge||"",next_date:isoDate(e.last.next_date),replace_date:isoDate(e.last.replace_date)}:null;
+  for(const r of DB.inspections){ if(r.equip!==e.name)continue; const d=isoDate(r.date); if(!d)continue;
+    if(!best||d>=best.date)best={date:d,judge:r.judge||"",next_date:isoDate(r.next_date),replace_date:isoDate(r.replace_date)};}
+  return best;
+}
+/* 次回点検日（交換した記録で次回日が交換日以前なら 交換日+90日） */
+function nextInspection(info){
+  if(!info)return"";
+  let nd=info.next_date;
+  if(info.replace_date&&(!nd||nd<=info.replace_date))nd=addDaysIso(info.replace_date,90);
+  return nd;
+}
+function addDaysIso(iso,days){const d=dateOf(iso); d.setDate(d.getDate()+days); return isoOf(d);}
+function scheduleMonths(){const t=new Date(),out=[];
+  for(let k=0;k<=SCHEDULE_MONTHS;k++){const d=new Date(t.getFullYear(),t.getMonth()+k,1); out.push([d.getFullYear(),d.getMonth()+1]);}
+  const [y,m]=out[out.length-1]; return{months:out,until:isoOf(new Date(y,m,0))};}
+/* 予定日: 期限切れは今日に1件、それ以外は次回点検日＋良好周期(90日)の見込み */
+function planDates(nd,until){
+  if(!nd)return[]; const t=todayIso();
+  if(nd<t)return[{d:t,est:false,od:true}];
+  const out=[{d:nd,est:false,od:false}]; let d=nd;
+  for(;;){d=addDaysIso(d,90); if(d>until)break; out.push({d,est:true,od:false});}
+  return out;
+}
+const WEEK="日月火水木金土";
+function renderSchedule(m){
+  if(!DB.equipment.length){renderInspect(m);return;}
+  const {months,until}=scheduleMonths();
+  const buckets={}; months.forEach(([y,mo])=>buckets[y+"-"+mo]=[]);
+  const overdue=[],never=[];
+  for(const e of DB.equipment){
+    const info=latestInfo(e), nd=nextInspection(info);
+    if(!info){never.push(e); continue;}
+    for(const p of planDates(nd,until)){
+      const d=dateOf(p.d), k=d.getFullYear()+"-"+(d.getMonth()+1);
+      if(p.od){overdue.push({e,info,nd}); continue;}
+      if(buckets[k])buckets[k].push({e,info,d:p.d,est:p.est});
+    }
+  }
+  overdue.sort((a,b)=>a.nd.localeCompare(b.nd));
+  const thisM=buckets[months[0][0]+"-"+months[0][1]].length;
+  const row=(x,dateHtml,extra)=>`<div class="rec sched-row" data-eq="${esc(x.e.name)}">
+      <div class="date">${dateHtml}</div>
+      <div class="body"><div class="ttl">${esc(x.e.name)}${x.info&&x.info.judge?judgeBadge(x.info.judge):""}${extra||""}</div>
+        <div class="meta"><span>${esc(x.e.belt_form?x.e.belt_form+"-"+(x.e.belt_type_no??""):"")}</span><span>前回点検 ${x.info&&x.info.date||"—"}</span></div></div>
+      ${ic("chev")}</div>`;
+  let html=`<div class="tiles">
+    <div class="tile ng"><b>${overdue.length}</b><span>期限切れ</span></div>
+    <div class="tile warn"><b>${thisM}</b><span>今月の予定</span></div>
+    <div class="tile info"><b>${never.length}</b><span>未点検（記録なし）</span></div></div>
+    <p class="muted" style="margin:-4px 2px 12px">次回点検日は最新の判定から自動設定されます（良好90日・要注意30日・要交換14日・交換後90日）。
+      「見込み」は良好が続いた場合の予定です。行を押すとその機器の点検を始めます。</p>`;
+  if(overdue.length)html+=`<div class="card"><h2>${ic("warn")}期限切れ<span class="note">${overdue.length}台</span></h2>
+    ${overdue.map(x=>row(x,`<span style="color:var(--ng)">${mdLabel(x.nd)}</span><small>期限</small>`)).join("")}</div>`;
+  for(const [y,mo] of months){
+    const arr=buckets[y+"-"+mo].sort((a,b)=>a.d.localeCompare(b.d));
+    const title=(y===new Date().getFullYear()?"":y+"年")+mo+"月";
+    html+=`<div class="card"><h2>${ic("calendar")}${title}<span class="note">${arr.length}件</span></h2>
+      ${arr.length?arr.map(x=>{const d=dateOf(x.d); return row(x,`${d.getMonth()+1}/${d.getDate()}<small>（${WEEK[d.getDay()]}）</small>`,
+        x.est?'<span class="badge" style="background:#EEF1F5;color:var(--mute)">見込み</span>':"");}).join("")
+        :'<p class="muted" style="margin:4px 0">予定はありません。</p>'}</div>`;
+  }
+  if(never.length)html+=`<details class="card"><summary style="font-weight:800;color:var(--navy);cursor:pointer">${ic("info")} 未点検の機器（${never.length}台）</summary>
+    ${never.map(e=>row({e,info:null},"—")).join("")}</details>`;
+  m.insertAdjacentHTML("beforeend",html);
+  m.querySelectorAll(".sched-row").forEach(el=>el.onclick=()=>{setEquip(el.dataset.eq); cur.filter=""; tab="inspect"; render(); window.scrollTo(0,0);});
+}
+
+/* ---- 状況（要交換・点検推奨。次に点検されるまで表示し続ける） ---- */
+function latestLocal(name){let best=null;
+  for(const r of DB.inspections){ if(r.equip!==name)continue; if(!best||isoDate(r.date)>=isoDate(best.date))best=r;}
+  return best;}
+function renderDash(m){
+  const t=todayIso(); const repl=[],rec=[];
+  for(const e of DB.equipment){
+    const info=latestInfo(e); if(!info)continue;
+    const loc=latestLocal(e.name); const r=loc&&isoDate(loc.date)===info.date?loc:null;   // 理由・重大度はこの端末の記録から
+    const judge=info.replace_date?"交換済":info.judge;
+    const nd=nextInspection(info);
+    const days=nd?Math.round((dateOf(nd)-dateOf(t))/86400000):null;
+    const x={e,info,judge,nd,days,sev:r?r.severity:null,comment:r?r.comment:""};
+    if(judge==="要交換")repl.push(x);
+    else if(judge==="要注意"||(days!==null&&days<=30))rec.push(x);
+  }
+  repl.sort((a,b)=>(b.sev||0)-(a.sev||0)||a.info.date.localeCompare(b.info.date));
+  rec.sort((a,b)=>String(a.nd).localeCompare(String(b.nd)));
+  const od=rec.filter(x=>x.days!==null&&x.days<0).length;
+  const row=(x,dateHtml)=>`<div class="rec sched-row" data-eq="${esc(x.e.name)}" data-rep="${x.judge==="要交換"?1:""}">
+      <div class="date">${dateHtml}</div>
+      <div class="body"><div class="ttl">${esc(x.e.name)}${judgeBadge(x.judge)}</div>
+        <div class="meta"><span>${esc(x.e.belt_form?x.e.belt_form+"-"+(x.e.belt_type_no??""):"")}</span><span>前回点検 ${x.info.date}</span>${x.comment?`<span>${esc(x.comment)}</span>`:""}</div></div>
+      ${ic("chev")}</div>`;
+  const card=(icon,title,arr,fn)=>`<div class="card"><h2>${ic(icon)}${title}<span class="note">${arr.length}件</span></h2>
+    ${arr.length?arr.map(fn).join(""):'<p class="muted" style="margin:4px 0">該当する機器はありません。</p>'}</div>`;
+  m.insertAdjacentHTML("beforeend",`<div class="tiles">
+    <div class="tile ng"><b>${repl.length}</b><span>要交換</span></div>
+    <div class="tile warn"><b>${rec.length}</b><span>点検推奨（うち期限切れ ${od}）</span></div>
+    <div class="tile info"><b>${DB.equipment.length}</b><span>登録機器</span></div></div>
+    <p class="muted" style="margin:-4px 2px 12px">次に点検（交換）して記録するまで表示し続けます。行を押すとその機器の点検を始めます。</p>`
+    +card("ng","要交換（交換するまで表示）",repl,x=>{const d=Math.round((dateOf(t)-dateOf(x.info.date))/86400000);
+      return row(x,`<span style="color:var(--ng)">${d}日</span><small>経過</small>`);})
+    +card("warn","点検推奨（期限切れ・30日以内・要注意）",rec,x=>row(x,
+      x.days!==null&&x.days<0?`<span style="color:var(--ng)">${-x.days}日</span><small>期限切れ</small>`
+      :`${x.nd?mdLabel(x.nd):"—"}<small>${x.days!==null?"あと"+x.days+"日":""}</small>`)));
+  m.querySelectorAll(".sched-row").forEach(el=>el.onclick=()=>{setEquip(el.dataset.eq);
+    if(el.dataset.rep)cur.mode="replace"; cur.filter=""; tab="inspect"; render(); window.scrollTo(0,0);});
+}
+
+
+/* ============================================================
+   同期・設定（iPadは点検入力専用。マスタはPC版から取得）
+   ============================================================ */
+function openData(){
+  const dlg=document.getElementById("dlg");
+  dlg.innerHTML=`<div class="dlg-head">${ic("settings")}同期・設定<button class="x" id="closeDlg" aria-label="閉じる">${ic("x")}</button></div>
+  <div class="dlg-body">
+    <div class="sec"><h3>${ic("db")}マスタ（機器名簿・点検者・点検履歴）</h3>
+      <div class="stat">最終取得 <b>${agoLabel(DB.meta.masterAt)}</b>　／　機器 <b>${DB.equipment.length}</b> 台・点検者 <b>${DB.inspectors.length}</b> 名</div>
+      <p class="muted" style="margin:6px 0 0">張り荷重表はバンドー化学のカタログ値をアプリに内蔵しています。</p>
+      <p class="muted" style="margin:6px 0 0">マスタはPC版で管理しています。起動時に自動で更新されます（${MASTER_REFRESH_HOURS}時間ごと）。</p>
+      <div class="btns"><button class="btn2" id="pullBtn">${ic("download")}今すぐ取得</button></div></div>
+    <div class="sec"><h3>${ic("upload")}点検記録の送信</h3>
+      <div class="stat">未送信 <b id="pendCnt">${pendingRecs().length}</b> 件　／　オンライン時は自動で送信します</div>
+      <div class="btns"><button class="btn2" id="syncNowBtn">${ic("upload")}今すぐ送信</button>
+        <button class="btn2" id="resendAllBtn">${ic("sync")}全件を再送信</button></div></div>
+    <div class="sec"><h3>${ic("archive")}バックアップ（この端末のデータ）</h3>
+      <div class="btns"><button class="btn2" id="expJson">${ic("download")}ファイルに保存</button>
+        <label class="btn2" style="margin:0;cursor:pointer">${ic("upload")}ファイルから復元<input type="file" id="impJson" accept=".json,application/json" class="hide"></label></div></div>
+    ${urlFixed()?"":`<div class="sec"><h3>${ic("sync")}同期先URL</h3>
+      <input type="text" id="syncUrl" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(syncUrl())}">
+      <div class="btns"><button class="btn2" id="saveSync">保存</button></div></div>`}
+    <p class="muted" style="margin:14px 0 0">アプリ ${APPVER}</p>
+  </div>`;
+  dlg.showModal();
+  const q=s=>dlg.querySelector(s);
+  const setUrl=()=>{const el=q("#syncUrl"); if(el){DB.settings.syncUrl=el.value.trim(); save();}};
+  q("#closeDlg").onclick=()=>{dlg.close(); render();};
+  q("#expJson").onclick=exportJson;
+  q("#impJson").onchange=importJson;
+  if(q("#saveSync"))q("#saveSync").onclick=()=>{setUrl(); updateSyncBadge(); toast("同期先URLを保存しました","ok");};
+  q("#pullBtn").onclick=()=>{setUrl(); pullMaster(true);};
+  q("#syncNowBtn").onclick=()=>{setUrl(); syncNow(true);};
+  q("#resendAllBtn").onclick=resendAll;
+}
+
+/* PC版（スプレッドシート）からマスタを取得。manual=trueは進捗表示とエラー通知あり */
+let _pulling=false;
+async function pullMaster(manual){
+  const url=syncUrl();
+  if(!url){if(manual)alert("同期先URLが設定されていません。"); return false;}
+  if(!navigator.onLine){if(manual)alert("オフラインです。電波の届く場所で取得してください。"); return false;}
+  if(_pulling)return false;
+  _pulling=true;
+  let ov=null;
+  if(manual){ov=document.createElement("div"); ov.className="overlay";
+    ov.innerHTML='<div class="spinner"></div><div id="ovMsg">マスタを取得しています…</div><div class="muted">初回は10秒ほどかかることがあります</div>';
+    document.body.appendChild(ov);}
+  const MAX=3; let lastErr="";
+  try{
+    for(let attempt=1; attempt<=MAX; attempt++){
+      if(ov&&attempt>1)ov.querySelector("#ovMsg").textContent="再試行しています…（"+attempt+"/"+MAX+"）";
+      try{
+        const ctrl=new AbortController(); const tid=setTimeout(()=>ctrl.abort(),40000);
+        const res=await fetch(url+(url.includes("?")?"&":"?")+"type=master&t="+Date.now(),{signal:ctrl.signal,cache:"no-store"});
+        clearTimeout(tid);
+        if(!res.ok)throw new Error("HTTP "+res.status);
+        const d=await res.json();
+        if(!(d&&d.ok&&d.master&&Array.isArray(d.master.equipment)))throw new Error("応答の形式が不正です");
+        const mm=d.master;
+        DB.equipment=mm.equipment.filter(x=>x&&x.name&&x.name.indexOf("手入力")!==0&&x.name!=="機器名称");
+        if(Array.isArray(mm.inspectors)&&mm.inspectors.length)DB.inspectors=mm.inspectors;
+        DB.meta.masterAt=new Date().toISOString(); delete DB.meta.masterErr;
+        save();
+        const dlg=document.getElementById("dlg"); if(dlg.open)dlg.close();
+        const busy=document.activeElement&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
+        if(manual||!busy)render();
+        toast("マスタを更新しました（機器 "+DB.equipment.length+" 台）","ok");
+        return true;
+      }catch(err){
+        lastErr=(err&&err.name==="AbortError")?"タイムアウト":((err&&err.message)||"通信エラー");
+      }
+      if(attempt<MAX)await new Promise(r=>setTimeout(r,1500));
+    }
+    DB.meta.masterErr=lastErr; save();
+    if(manual)alert("マスタを取得できませんでした（"+lastErr+"）。\n電波の良い場所で、もう一度お試しください。");
+    else render();
+    return false;
+  }finally{
+    _pulling=false; if(ov&&ov.parentNode)ov.parentNode.removeChild(ov);
+  }
+}
+function exportJson(){
+  const blob=new Blob([JSON.stringify(DB,null,2)],{type:"application/json"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download="vbelt_backup_"+today()+".json"; a.click(); URL.revokeObjectURL(a.href);
+}
+function importJson(ev){const f=ev.target.files[0]; if(!f)return; const r=new FileReader();
+  r.onload=()=>{try{const d=JSON.parse(r.result); if(!d.equipment)throw 0; DB=d;
+    for(const k in SEED) if(!(k in DB)) DB[k]=JSON.parse(JSON.stringify(SEED[k]));
+    save(); document.getElementById("dlg").close(); render(); toast("バックアップから復元しました","ok");}
+    catch(e){alert("読み込めませんでした。バックアップファイル（JSON）を選んでください。");}}; r.readAsText(f);}
+
+/* ============================================================
+   PCへの自動同期（オンライン時に点検記録をGASウェブアプリへ送信）
+   ・オフラインでも入力可。未送信分を保持し、オンラインで自動送信
+   ・uid で重複排除するため、何度送っても二重記録にならない
+   ============================================================ */
+function newUid(){return Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8);}
+function syncUrl(){return (FIXED_SYNC_URL || (DB.settings&&DB.settings.syncUrl) || "").trim();}
+function urlFixed(){return !!(FIXED_SYNC_URL||"").trim();}
+function pendingRecs(){return DB.inspections.filter(r=>!r.synced);}
+function updateSyncBadge(){
+  const b=document.getElementById("syncBtn"); if(!b)return;
+  const p=pendingRecs().length;
+  if(!syncUrl()){b.className="chip pending"; b.innerHTML=ic("info")+"同期先未設定"; return;}
+  if(!navigator.onLine){b.className="chip off"; b.innerHTML=ic("offline")+(p?"オフライン・未送信 "+p+"件":"オフライン"); return;}
+  b.className="chip"+(p?" pending":""); b.innerHTML=p?ic("upload")+"未送信 "+p+"件":ic("ok")+"同期済み";
+}
+function payloadOf(r){
+  const o={uid:r.uid,date:r.date,equip:r.equip,inspector:r.inspector,belt_type:r.belt_type,
+    belt_count:r.belt_count,acc_hours:null,span:r.span,span_ref:r.span_ref,deflection:r.deflection,
+    defl_upper:r.defl_upper,defl_lower:r.defl_lower,judge:r.judge,next_date:r.next_date,
+    comment:r.comment,replace_date:r.replace_date,
+    tension_load:r.tension_load,load_lower:r.load_lower,load_upper:r.load_upper,work_type:r.work_type};
+  for(const[k]of VISUAL)o[k]=(r.vis&&r.vis[k])||"";
+  return o;
+}
+async function pushBatch(url,records){
+  const body=JSON.stringify({type:"inspections",records});
+  try{
+    const res=await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body});
+    try{const j=await res.json(); return !(j&&j.ok===false);}catch(_){return true;} // 応答が読めなくても到達済みとみなす
+  }catch(err){
+    return navigator.onLine;   // CORSで応答が読めないだけの場合が多い。オフラインなら失敗扱い
+  }
+}
+let _syncing=false;
+async function syncNow(manual){
+  const url=syncUrl();
+  if(!url){if(manual)alert("同期先URLが設定されていません。「同期・設定」で設定してください。"); updateSyncBadge(); return;}
+  if(_syncing)return;
+  DB.inspections.forEach(r=>{if(!r.uid)r.uid=newUid(); if(r.synced===undefined)r.synced=false;});
+  const recs=pendingRecs();
+  if(!recs.length){if(manual)toast("未送信の記録はありません","ok"); save(); updateSyncBadge(); return;}
+  if(!navigator.onLine){if(manual)alert("オフラインです。オンラインになると自動で送信します。"); updateSyncBadge(); return;}
+  _syncing=true; const b=document.getElementById("syncBtn"); if(b){b.className="chip"; b.innerHTML=ic("sync")+"送信中…";}
+  const ok=await pushBatch(url,recs.map(payloadOf));
+  _syncing=false;
+  if(ok){recs.forEach(r=>r.synced=true); save(); if(manual)toast(recs.length+"件をPCへ送信しました","ok"); if(tab==="records")render();}
+  else if(manual){alert("送信できませんでした。通信状態を確認してください。");}
+  updateSyncBadge();
+  const pc=document.getElementById("pendCnt"); if(pc)pc.textContent=pendingRecs().length;
+}
+function resendAll(){if(!confirm("すべての点検記録をもう一度PCへ送信しますか？\n（重複は自動で除外されます）"))return;
+  DB.inspections.forEach(r=>r.synced=false); save(); syncNow(true);}
+window.addEventListener("online",()=>{updateSyncBadge(); syncNow(false);});
+window.addEventListener("offline",updateSyncBadge);
+
+/* ---- utils ---- */
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+let toastT;
+function toast(msg,kind){let t=document.getElementById("toast");
+  if(!t){t=document.createElement("div"); t.id="toast"; document.body.appendChild(t);}
+  t.innerHTML=(kind==="ok"?ic("ok"):ic("info"))+"<span>"+esc(msg)+"</span>";
+  t.style.opacity="1"; clearTimeout(toastT); toastT=setTimeout(()=>t.style.opacity="0",2200);}
+
+/* ---- 起動 ---- */
+render();
+setTimeout(()=>{
+  if(!navigator.onLine)return;
+  syncNow(false);                                            // 未送信分を自動送信
+  const at=DB.meta.masterAt?new Date(DB.meta.masterAt):null;
+  if(!at||(Date.now()-at)/3600000>=MASTER_REFRESH_HOURS) pullMaster(!DB.equipment.length);   // マスタを自動更新
+},800);
+
+/* PWA: サービスワーカー登録＋自動アップデート（「更新」を押したときだけ再読み込み） */
+(function(){
+  if(!('serviceWorker' in navigator) || location.protocol.indexOf('http')!==0) return;
+  let updating=false;
+  navigator.serviceWorker.addEventListener('controllerchange',function(){
+    // 初回インストール時の切り替えでは再読み込みしない（取得中の処理が消えるため）
+    if(updating) location.reload();
+  });
+  navigator.serviceWorker.register('sw.js').then(function(reg){
+    if(reg.waiting && navigator.serviceWorker.controller) showUpdateBar(reg);
+    reg.addEventListener('updatefound',function(){
+      const nw=reg.installing; if(!nw)return;
+      nw.addEventListener('statechange',function(){
+        if(nw.state==='installed' && navigator.serviceWorker.controller) showUpdateBar(reg);
+      });
+    });
+    document.addEventListener('visibilitychange',function(){ if(!document.hidden) reg.update().catch(function(){}); });
+    setInterval(function(){ reg.update().catch(function(){}); }, 60*60*1000);
+  }).catch(function(){});
+
+  function showUpdateBar(reg){
+    if(document.getElementById('updbar'))return;
+    const bar=document.createElement('div'); bar.id='updbar';
+    bar.style.cssText='position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 16px);z-index:9999;background:#1F3864;color:#fff;padding:12px 14px 12px 18px;display:flex;align-items:center;gap:12px;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.3);font-size:15px;font-weight:600;max-width:600px;margin:0 auto';
+    bar.innerHTML=ic("download")+'<span style="flex:1">新しいバージョンがあります</span>';
+    const btn=document.createElement('button'); btn.textContent='更新する';
+    btn.style.cssText='background:#F4C99B;color:#1F3864;border:0;border-radius:10px;padding:10px 18px;font-weight:800;font-size:15px';
+    btn.onclick=function(){ startUpdate(reg); };
+    bar.appendChild(btn); document.body.appendChild(bar);
+  }
+  function startUpdate(reg){
+    updating=true;
+    const b=document.getElementById('updbar'); if(b)b.remove();
+    const ov=document.createElement('div'); ov.className='overlay';
+    ov.innerHTML='<div class="spinner"></div><div>アプリを更新しています…</div>';
+    document.body.appendChild(ov);
+    if(reg.waiting) reg.waiting.postMessage('skipWaiting');
+    setTimeout(function(){ location.reload(); }, 6000);   // 保険
+  }
+})();
+</script>
+</body>
+</html>
