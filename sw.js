@@ -3,8 +3,8 @@
    ・POST等やGAS(別オリジン)への通信はそのまま通す（同期に影響させない）
    ・新バージョンは「待機」させ、アプリからの指示(skipWaiting)で有効化→自動リロード
    ★リリースごとに CACHE の番号を上げる（更新検知のため） */
-const CACHE = 'vbelt-web-2.4';
-const ASSETS = ['./', './index.html', './manifest.webmanifest',
+const CACHE = 'vbelt-web-2.5';
+const ASSETS = ['./', './index.html', './manifest.webmanifest', './guide.json',
                 './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {

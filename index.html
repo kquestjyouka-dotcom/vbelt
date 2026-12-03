@@ -145,6 +145,18 @@
   details.howto summary::-webkit-details-marker{display:none;}
   details.howto ol{margin:8px 0 2px; padding-left:22px; font-size:14.5px;} details.howto li{margin:4px 0;}
   button:disabled{opacity:.45;}
+  .nmrow{display:inline-flex; align-items:center; gap:6px;}
+  .gbtn{border:0; background:#EEF3FA; color:var(--navy); width:34px; height:34px; border-radius:10px; display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto;}
+  .guide h3{display:flex; align-items:center; gap:8px; font-size:16px; color:var(--navy); margin:16px 0 6px;}
+  .guide ol{margin:0; padding-left:22px; font-size:15px;} .guide li{margin:3px 0;}
+  .gfig svg{width:100%; height:auto; border:1px solid var(--line); border-radius:12px;}
+  .gbox{border-radius:12px; padding:10px 14px; margin:8px 0; font-size:15px; border:1.5px solid;}
+  .gbox ul{margin:4px 0 0; padding-left:20px;} .gbox b{font-size:16px;}
+  .gbox.ok{background:var(--ok-bg); color:var(--ok); border-color:#9ED1B3;}
+  .gbox.warn{background:var(--warn-bg); color:var(--warn); border-color:#EDC395;}
+  .gbox.ng{background:var(--ng-bg); color:var(--ng); border-color:#EBADA6;}
+  .gphotos{display:grid; grid-template-columns:1fr 1fr; gap:10px;} .gphotos img{width:100%; border-radius:10px;}
+  .gphotos figcaption{font-size:13px; color:var(--sub);}
   .sched-row{cursor:pointer; align-items:center;} .sched-row>.ic{color:var(--mute);}
   .sched-row:active{background:#F6F8FB;}
   .tiles{display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:14px;}
@@ -203,6 +215,7 @@
   <symbol id="i-archive" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></symbol>
   <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
@@ -227,7 +240,7 @@
    Vベルト点検（iPad・単一HTML・オフライン対応・ルールベース判定）
    データは端末内(localStorage)。マスタはPC版（スプレッドシート）から取得。
    ============================================================ */
-const APPVER="web-2.4";
+const APPVER="web-2.5";
 /* GAS ウェブアプリの /exec URL（全iPad共通で固定） */
 const FIXED_SYNC_URL = "https://script.google.com/macros/s/AKfycbxptcYhdoz9yRrd6k5B-ly_4dahR7jsRV5E73_29kFmGFfl4CzwUtKdqpV8sSZX-ebquA/exec";
 const DEFL_RATIO=0.016;                      // 押し込むたわみ量 = スパン長 × 0.016（三ツ星ベルト資料：スパン100mm当たり1.6mm）
@@ -469,7 +482,7 @@ function renderInspect(m){
 
   <div class="card">
     <h2><span class="num">1</span>外観を点検する</h2>
-    ${VISUAL.map(([k,label,sub])=>`<div class="vitem"><div class="nm">${label}${sub?`<small>${sub}</small>`:""}</div>
+    ${VISUAL.map(([k,label,sub])=>`<div class="vitem"><div class="nm"><span class="nmrow">${label}<button class="gbtn" data-g="${k}" aria-label="見方と判定の基準">${ic("doc")}</button></span>${sub?`<small>${sub}</small>`:""}</div>
       <div class="seg" data-k="${k}"><button class="ok" data-v="✓">良好</button><button class="mid" data-v="△">要注意</button><button class="ng" data-v="×">不良</button></div></div>`).join("")}
     <div class="state" id="condBox"></div>
   </div>
@@ -532,6 +545,7 @@ function renderInspect(m){
   $("again").onclick=()=>{
     const [lo,up]=curRange(e); cur.history.push({span:cur.span,load:cur.load,ok:tensionVerdict(cur.load,lo,up).ok});
     cur.load=null; $("load").value=""; upd(); $("span").focus(); $("span").select();};
+  m.querySelectorAll(".gbtn").forEach(b=>b.onclick=ev=>{ev.stopPropagation(); openGuide(b.dataset.g);});
   $("dt").onchange=ev=>cur.date=ev.target.value;
   $("insp").onchange=ev=>cur.inspector=ev.target.value;
   $("saveBtn").onclick=()=>saveInspection(e);
@@ -615,6 +629,40 @@ function saveInspection(e){
   toast("記録しました（"+j.judge+"）","ok");
   setEquip(e.name); tab="records"; render(); window.scrollTo(0,0);
   if(navigator.onLine) syncNow(false);
+}
+
+/* ---- 外観点検の見方（項目ごとの手順・判定基準・図・写真）guide.json はPC版と共通 ---- */
+let GUIDE_DATA=null;
+async function loadGuide(){
+  if(GUIDE_DATA)return GUIDE_DATA;
+  try{const r=await fetch("guide.json",{cache:"no-cache"}); GUIDE_DATA=await r.json();}
+  catch(e){GUIDE_DATA={items:[]};}
+  return GUIDE_DATA;
+}
+async function openGuide(key){
+  const d=await loadGuide(); const items=d.items||[];
+  let i=Math.max(0,items.findIndex(x=>x.key===key));
+  const dlg=document.getElementById("dlg");
+  const box=(cls,label,lines)=>`<div class="gbox ${cls}"><b>${label}</b><ul>${lines.map(l=>`<li>${esc(l)}</li>`).join("")}</ul></div>`;
+  function draw(){
+    if(!items.length){dlg.innerHTML=`<div class="dlg-head">外観点検の見方<button class="x" id="gClose">${ic("x")}</button></div><div class="dlg-body"><p>説明データを読み込めませんでした。電波のある場所で一度開いてください。</p></div>`;
+      dlg.querySelector("#gClose").onclick=()=>dlg.close(); return;}
+    const it=items[i];
+    dlg.innerHTML=`<div class="dlg-head">${ic("doc")}${esc(it.title)}<button class="x" id="gClose" aria-label="閉じる">${ic("x")}</button></div>
+    <div class="dlg-body guide">
+      <div class="gfig">${it.svg}</div>
+      <h3>${ic("eye")}見方</h3><ol>${it.how.map(h=>`<li>${esc(h)}</li>`).join("")}</ol>
+      <h3>${ic("inspect")}判定の基準</h3>
+      ${box("ok","✓ 良好",[it.ok])}${box("warn","△ 要注意",[it.warn])}${box("ng","× 不良",it.ng)}
+      ${(it.photos||[]).length?`<h3>写真</h3><div class="gphotos">${it.photos.map(([f,c])=>`<figure><img src="guide_photos/${encodeURIComponent(f)}" alt=""><figcaption>${esc(c)}</figcaption></figure>`).join("")}</div>`:""}
+      <p class="muted" style="margin-top:12px">基準の出典：${esc(it.src||"")}<br>${esc(d.note||"")}</p>
+      <div class="btns" style="justify-content:space-between"><button class="btn2" id="gPrev">前の項目</button><span class="muted" style="align-self:center">${i+1} / ${items.length}</span><button class="btn2" id="gNext">次の項目</button></div>
+    </div>`;
+    dlg.querySelector("#gClose").onclick=()=>dlg.close();
+    dlg.querySelector("#gPrev").onclick=()=>{i=(i-1+items.length)%items.length; draw();};
+    dlg.querySelector("#gNext").onclick=()=>{i=(i+1)%items.length; draw();};
+  }
+  draw(); if(!dlg.open)dlg.showModal();
 }
 
 /* ---- 点検記録 ---- */
