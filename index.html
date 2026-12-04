@@ -240,7 +240,7 @@
    Vベルト点検（iPad・単一HTML・オフライン対応・ルールベース判定）
    データは端末内(localStorage)。マスタはPC版（スプレッドシート）から取得。
    ============================================================ */
-const APPVER="web-2.5";
+const APPVER="web-2.6";
 /* GAS ウェブアプリの /exec URL（全iPad共通で固定） */
 const FIXED_SYNC_URL = "https://script.google.com/macros/s/AKfycbxptcYhdoz9yRrd6k5B-ly_4dahR7jsRV5E73_29kFmGFfl4CzwUtKdqpV8sSZX-ebquA/exec";
 const DEFL_RATIO=0.016;                      // 押し込むたわみ量 = スパン長 × 0.016（三ツ星ベルト資料：スパン100mm当たり1.6mm）
@@ -325,6 +325,11 @@ function spanLength(c,e){const C=toNum(c); if(C===null||C<=0)return null;
   const h=Math.abs(l-s)/2; return C>h?Math.sqrt(C*C-h*h):C;}
 /* 押し込むたわみ量 = スパン長 × 0.016（小数1桁） */
 function deflTarget(span,e){const ls=spanLength(span,e); if(ls===null)return null; return Math.round(ls*DEFL_RATIO*10)/10;}
+/* 張力計のたわみリングを合わせる整数の目盛り（計算値を四捨五入・最小1） */
+function deflSet(d){return d===null||d===undefined?null:Math.max(Math.round(d),1);}
+/* 整数の目盛りで押したときの基準。張り荷重は押し込み量にほぼ比例するので 目盛り÷計算値 倍（近似） */
+function scaledRange(lo,up,d,ds){if(lo===null||up===null||!d||!ds)return[lo,up]; const k=ds/d;
+  return[Math.round(lo*k*10)/10,Math.round(up*k*10)/10];}
 /* 荷重表の該当行 {row, inRange}（該当形式なし→row=null） */
 function tensionRow(e){
   const s=toNum(e.pulley_small); const rows=TENSION_STD.filter(r=>r[0]===String(e.belt_form||"").trim());
@@ -441,7 +446,7 @@ function setEquip(name){
 }
 function stateCls(ok){return ok===true?"ok":(ok===false?"ng":"");}
 function curWork(){return cur.mode==="replace"?"交換":(cur.history.length?"張り調整":"点検のみ");}
-function curRange(e){return loadRange(e,cur.mode==="replace"?"new":"use");}
+function curRange(e){const [lo,up]=loadRange(e,cur.mode==="replace"?"new":"use"); const d=deflTarget(cur.span,e); return scaledRange(lo,up,d,deflSet(d));}
 function measuring(){return cur.mode==="keep"||cur.mode==="replace";}
 
 function renderInspect(m){
@@ -498,14 +503,14 @@ function renderInspect(m){
     <h2><span class="num">3</span><span id="measTitle"></span><span class="note" id="attempt"></span></h2>
     <details class="howto"><summary>${ic("info")}張力計の使い方</summary>
       <ol>
-        <li>軸間距離を測って入力すると、<b>たわみ量</b>（スパン長×0.016。プーリー径の差を補正）が出ます。</li>
+        <li>軸間距離を測って入力すると、たわみリングを合わせる<b>整数の目盛り</b>が出ます（スパン長×0.016を整数にしたもの。基準もその目盛りに合わせて補正）。</li>
         <li>張力計の<b>たわみ測定用リング</b>をたわみ量の目盛りに、<b>張り荷重用リング</b>を<b>0</b>に合わせます。</li>
         <li>スパンの中央を押し、たわみリングが<b>両プーリーの外周を結ぶ線</b>（複数本掛けは隣のベルトの上面）に重なるまで押します。</li>
         <li>張り荷重用リングが止まった目盛りが<b>張り荷重（N）</b>です。</li>
       </ol></details>
     <div class="row">
       <div><label>(1) 軸間距離（mm）</label>${num("span",cur.span,1,"例 1746")}</div>
-      <div><label>たわみ測定用リングの位置</label><div class="deflbox" id="defl"></div></div>
+      <div><label>たわみリングを合わせる目盛り</label><div class="deflbox" id="defl"></div></div>
     </div>
     <label>(2) 張り荷重（N）<span class="muted">　リングが止まった目盛り</span></label>${num("load",cur.load,0.5,"テンションメーターの値")}
     <p class="muted" id="basis" style="margin:6px 0 0"></p>
@@ -580,9 +585,9 @@ function renderInspect(m){
     if(measuring()){
       $("measTitle").textContent=cur.mode==="replace"?"新しいベルトの張りを調整する":"張りを測る";
       $("attempt").textContent="測定 "+(cur.history.length+1)+"回目"+(cur.history.length?"（調整後）":"");
-      const d=deflTarget(cur.span,e);
-      $("defl").innerHTML=d!==null?`<b>${d.toFixed(1)}</b><small>mm（スパン長 ${Math.round(spanLength(cur.span,e))}mm×0.016）</small>`:'<span class="muted">軸間距離を入力すると表示</span>';
-      $("basis").textContent="基準 "+fmt(lo)+"〜"+fmt(up)+" N（"+(cur.mode==="replace"?"新品取付時：初回値±10%":"今のベルト：2回目値〜初回値")+"）";
+      const d=deflTarget(cur.span,e), ds=deflSet(d);
+      $("defl").innerHTML=d!==null?`<b>${ds}</b><small>mm（計算 ${d.toFixed(1)}mm＝スパン長 ${Math.round(spanLength(cur.span,e))}mm×0.016 を整数に）</small>`:'<span class="muted">軸間距離を入力すると表示</span>';
+      $("basis").textContent="基準 "+fmt(lo)+"〜"+fmt(up)+" N（"+(cur.mode==="replace"?"新品取付時：初回値±10%":"今のベルト：2回目値〜初回値")+(d!==null&&Math.abs(ds-d)>=0.05?"・目盛り"+ds+"mmに補正":"")+"）";
       const v=tensionVerdict(cur.load,lo,up); ok=v.ok;
       let msg=esc(v.txt);
       if(ok===false)msg+="<br>→ 軸間距離を"+(toNum(cur.load)<lo?"広げて張りを強く":"狭めて張りを弱く")+"し、「もう一度測る」を押して測り直してください。";
@@ -620,7 +625,7 @@ function saveInspection(e){
   const rec={id:nextId(),uid:newUid(),synced:false,
     date:cur.date,equip:e.name,inspector:cur.inspector,belt_count:e.belt_count,
     belt_type:(e.belt_form?e.belt_form+"-"+(e.belt_type_no??""):""),
-    work_type:work,span:meas?cur.span:null,span_ref:effSpan(e),deflection:meas?deflTarget(cur.span,e):null,
+    work_type:work,span:meas?cur.span:null,span_ref:effSpan(e),deflection:meas?deflSet(deflTarget(cur.span,e)):null,
     tension_load:meas?cur.load:null,load_lower:meas?lo:null,load_upper:meas?up:null,
     judge:j.judge,severity:severity(cur.vis,v.ok),comment,
     next_date:addDays(cur.mode==="replace"?cur.repDate:cur.date,j.nextDays),

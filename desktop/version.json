@@ -1,6 +1,6 @@
 {
-    "version":  "2.13.0",
-    "released":  "2026-12-03",
+    "version":  "2.14.0",
+    "released":  "2026-12-04",
     "download_url":  "https://github.com/kquestjyouka-dotcom/vbelt/releases/latest/download/VBelt.exe",
-    "notes":  "外観点検の項目ごとに「見方と判定の基準」（図つき）を表示"
+    "notes":  "たわみリングを整数の目盛りで合わせ、基準を目盛りに合わせて補正"
 }
