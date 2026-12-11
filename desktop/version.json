@@ -1,6 +1,6 @@
 {
-    "version":  "2.14.0",
-    "released":  "2026-12-04",
-    "download_url":  "https://github.com/kquestjyouka-dotcom/vbelt/releases/latest/download/VBelt.exe",
-    "notes":  "たわみリングを整数の目盛りで合わせ、基準を目盛りに合わせて補正"
+    "version": "2.15.0",
+    "released": "2026-12-11",
+    "download_url": "https://github.com/kquestjyouka-dotcom/vbelt/releases/latest/download/VBelt.exe",
+    "notes": "情報の安全のため、クラウドとの通信に合言葉を付けました。更新後に表示される画面で、管理者から伝えられた合言葉を入力してください（設定 → PC間でデータ共有 でも変えられます）。"
 }

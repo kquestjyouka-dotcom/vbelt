@@ -240,7 +240,7 @@
    Vベルト点検（iPad・単一HTML・オフライン対応・ルールベース判定）
    データは端末内(localStorage)。マスタはPC版（スプレッドシート）から取得。
    ============================================================ */
-const APPVER="web-2.6";
+const APPVER="web-2.7";
 /* GAS ウェブアプリの /exec URL（全iPad共通で固定） */
 const FIXED_SYNC_URL = "https://script.google.com/macros/s/AKfycbxptcYhdoz9yRrd6k5B-ly_4dahR7jsRV5E73_29kFmGFfl4CzwUtKdqpV8sSZX-ebquA/exec";
 const DEFL_RATIO=0.016;                      // 押し込むたわみ量 = スパン長 × 0.016（三ツ星ベルト資料：スパン100mm当たり1.6mm）
@@ -833,6 +833,10 @@ function openData(){
     <div class="sec"><h3>${ic("archive")}バックアップ（この端末のデータ）</h3>
       <div class="btns"><button class="btn2" id="expJson">${ic("download")}ファイルに保存</button>
         <label class="btn2" style="margin:0;cursor:pointer">${ic("upload")}ファイルから復元<input type="file" id="impJson" accept=".json,application/json" class="hide"></label></div></div>
+    <div class="sec"><h3>${ic("sync")}合言葉</h3>
+      <p class="muted" style="margin:0 0 6px">PCと同期するための合言葉です（管理者から伝えられたもの。この端末で一度だけ入力）。</p>
+      <input type="text" id="syncKey" autocomplete="off" autocapitalize="characters" placeholder="例：XXXX-XXXX-XXXX" value="${esc(syncKey())}">
+      <div class="btns"><button class="btn2" id="saveKey">保存</button></div></div>
     ${urlFixed()?"":`<div class="sec"><h3>${ic("sync")}同期先URL</h3>
       <input type="text" id="syncUrl" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(syncUrl())}">
       <div class="btns"><button class="btn2" id="saveSync">保存</button></div></div>`}
@@ -844,6 +848,7 @@ function openData(){
   q("#closeDlg").onclick=()=>{dlg.close(); render();};
   q("#expJson").onclick=exportJson;
   q("#impJson").onchange=importJson;
+  q("#saveKey").onclick=()=>{DB.settings.syncKey=q("#syncKey").value.trim(); save(); updateSyncBadge(); toast("合言葉を保存しました","ok"); syncNow(false); pullMaster(false);};
   if(q("#saveSync"))q("#saveSync").onclick=()=>{setUrl(); updateSyncBadge(); toast("同期先URLを保存しました","ok");};
   q("#pullBtn").onclick=()=>{setUrl(); pullMaster(true);};
   q("#syncNowBtn").onclick=()=>{setUrl(); syncNow(true);};
@@ -855,6 +860,7 @@ let _pulling=false;
 async function pullMaster(manual){
   const url=syncUrl();
   if(!url){if(manual)alert("同期先URLが設定されていません。"); return false;}
+  if(!syncKey()){if(manual)alert("合言葉が設定されていません。「同期・設定」の「合言葉」に入力してください。"); return false;}
   if(!navigator.onLine){if(manual)alert("オフラインです。電波の届く場所で取得してください。"); return false;}
   if(_pulling)return false;
   _pulling=true;
@@ -868,10 +874,11 @@ async function pullMaster(manual){
       if(ov&&attempt>1)ov.querySelector("#ovMsg").textContent="再試行しています…（"+attempt+"/"+MAX+"）";
       try{
         const ctrl=new AbortController(); const tid=setTimeout(()=>ctrl.abort(),40000);
-        const res=await fetch(url+(url.includes("?")?"&":"?")+"type=master&t="+Date.now(),{signal:ctrl.signal,cache:"no-store"});
+        const res=await fetch(url+(url.includes("?")?"&":"?")+"type=master&key="+encodeURIComponent(syncKey())+"&t="+Date.now(),{signal:ctrl.signal,cache:"no-store"});
         clearTimeout(tid);
         if(!res.ok)throw new Error("HTTP "+res.status);
         const d=await res.json();
+        if(d&&d.error==="key"){DB.meta.masterErr="合言葉が違います"; save(); if(manual)alert("合言葉が違います。「同期・設定」の「合言葉」を確認してください。"); return false;}
         if(!(d&&d.ok&&d.master&&Array.isArray(d.master.equipment)))throw new Error("応答の形式が不正です");
         const mm=d.master;
         DB.equipment=mm.equipment.filter(x=>x&&x.name&&x.name.indexOf("手入力")!==0&&x.name!=="機器名称");
@@ -913,6 +920,8 @@ function importJson(ev){const f=ev.target.files[0]; if(!f)return; const r=new Fi
    ・uid で重複排除するため、何度送っても二重記録にならない
    ============================================================ */
 function newUid(){return Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8);}
+function syncKey(){return ((DB.settings&&DB.settings.syncKey)||"").trim();}
+let _keyBad=false;
 function syncUrl(){return (FIXED_SYNC_URL || (DB.settings&&DB.settings.syncUrl) || "").trim();}
 function urlFixed(){return !!(FIXED_SYNC_URL||"").trim();}
 function pendingRecs(){return DB.inspections.filter(r=>!r.synced);}
@@ -920,6 +929,7 @@ function updateSyncBadge(){
   const b=document.getElementById("syncBtn"); if(!b)return;
   const p=pendingRecs().length;
   if(!syncUrl()){b.className="chip pending"; b.innerHTML=ic("info")+"同期先未設定"; return;}
+  if(!syncKey()||_keyBad){b.className="chip pending"; b.innerHTML=ic("info")+(syncKey()?"合言葉が違います":"合言葉未設定")+(p?"・未送信 "+p+"件":""); return;}
   if(!navigator.onLine){b.className="chip off"; b.innerHTML=ic("offline")+(p?"オフライン・未送信 "+p+"件":"オフライン"); return;}
   b.className="chip"+(p?" pending":""); b.innerHTML=p?ic("upload")+"未送信 "+p+"件":ic("ok")+"同期済み";
 }
@@ -933,10 +943,10 @@ function payloadOf(r){
   return o;
 }
 async function pushBatch(url,records){
-  const body=JSON.stringify({type:"inspections",records});
+  const body=JSON.stringify({type:"inspections",key:syncKey(),records});
   try{
     const res=await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body});
-    try{const j=await res.json(); return !(j&&j.ok===false);}catch(_){return true;} // 応答が読めなくても到達済みとみなす
+    try{const j=await res.json(); _keyBad=!!(j&&j.error==="key"); return !(j&&j.ok===false);}catch(_){return true;} // 応答が読めなくても到達済みとみなす
   }catch(err){
     return navigator.onLine;   // CORSで応答が読めないだけの場合が多い。オフラインなら失敗扱い
   }
@@ -945,6 +955,7 @@ let _syncing=false;
 async function syncNow(manual){
   const url=syncUrl();
   if(!url){if(manual)alert("同期先URLが設定されていません。「同期・設定」で設定してください。"); updateSyncBadge(); return;}
+  if(!syncKey()){if(manual)alert("合言葉が設定されていません。「同期・設定」の「合言葉」に入力してください（記録はこの端末に残っています）。"); updateSyncBadge(); return;}
   if(_syncing)return;
   DB.inspections.forEach(r=>{if(!r.uid)r.uid=newUid(); if(r.synced===undefined)r.synced=false;});
   const recs=pendingRecs();
@@ -954,7 +965,7 @@ async function syncNow(manual){
   const ok=await pushBatch(url,recs.map(payloadOf));
   _syncing=false;
   if(ok){recs.forEach(r=>r.synced=true); save(); if(manual)toast(recs.length+"件をPCへ送信しました","ok"); if(tab==="records")render();}
-  else if(manual){alert("送信できませんでした。通信状態を確認してください。");}
+  else if(manual){alert(_keyBad?"合言葉が違います。「同期・設定」の「合言葉」を確認してください（記録はこの端末に残っています）。":"送信できませんでした。通信状態を確認してください。");}
   updateSyncBadge();
   const pc=document.getElementById("pendCnt"); if(pc)pc.textContent=pendingRecs().length;
 }
